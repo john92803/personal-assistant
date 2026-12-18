@@ -134,3 +134,16 @@ def test_multiple_expenses_in_one_message(make_assistant):
     reply = a.respond("早上蛋餅 90，午餐便當 200，晚餐饅頭 500", None, [])
     assert all(s in reply for s in ("玉米蛋餅", "便當", "饅頭", "790"))
     assert [c["kind"] for c in llm.calls] == ["chat_json", "chat_json", "chat"]  # 分類只呼叫一次
+
+
+def test_expense_add_with_router_categories_skips_classification(make_assistant):
+    a, llm = make_assistant([
+        {"intent": "expense_add", "fields": {"expenses": [
+            {"item": "計程車", "amount": 280, "spent_at": "2026-12-17", "category": "交通"},
+            {"item": "咖啡", "amount": 65, "spent_at": "2026-12-17", "category": "餐飲"},
+        ]}},
+        "已為您記錄：計程車 NT$280（交通）、咖啡 NT$65（餐飲）。",
+    ])
+    reply = a.respond("昨天計程車 280，咖啡 65", None, [])
+    assert "計程車" in reply and "咖啡" in reply
+    assert [c["kind"] for c in llm.calls] == ["chat_json", "chat"]  # 路由 + 潤飾，共 2 次

@@ -63,7 +63,7 @@ pytest
 | `GROQ_API_KEY` | Groq 金鑰（本機用；Colab 改用 Secrets 的 `Groq`） | 必填 |
 | `PA_DATA_DIR` | 資料夾（資料庫、索引） | `data` |
 | `PA_LECTURES_DIR` | 講義資料夾 | `$PA_DATA_DIR/lectures` |
-| `PA_CHAT_MODEL` | Groq 聊天模型 | `openai/gpt-oss-120b` |
+| `PA_CHAT_MODEL` | Groq 模型，可用逗號列多個；前一個被限流就自動換下一個 | `openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b` |
 | `PA_EMBEDDING_MODEL` | 嵌入模型 | `paraphrase-multilingual-MiniLM-L12-v2` |
 
 ## 專案結構

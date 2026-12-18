@@ -66,10 +66,21 @@ def _validate(item: str, amount: int, spent_at: str) -> tuple[str, int, str]:
     return item, amount, spent_at
 
 
-def add_expenses(conn: sqlite3.Connection, llm, entries: list[tuple[str, int, str]]) -> list[Expense]:
-    """先驗證全部，再一次分類、一次寫入、單次 commit。"""
+def add_expenses(conn: sqlite3.Connection, llm, entries: list[tuple[str, int, str]],
+                 categories: list[str | None] | None = None) -> list[Expense]:
+    """先驗證全部，再分類、寫入、單次 commit。
+
+    categories 可事先提供（例如路由時已分類）；只有缺少或不合法的才呼叫 LLM 分類。
+    """
     rows = [_validate(*e) for e in entries]
-    categories = classify_items(llm, [r[0] for r in rows])
+    given = list(categories or [])[: len(rows)]
+    given += [None] * (len(rows) - len(given))
+    given = [c if c in config.CATEGORIES else None for c in given]
+    missing = [i for i, c in enumerate(given) if c is None]
+    if missing:
+        for i, c in zip(missing, classify_items(llm, [rows[i][0] for i in missing])):
+            given[i] = c
+    categories = given
     result: list[Expense] = []
     for (item, amount, spent_at), category in zip(rows, categories):
         cur = conn.execute(

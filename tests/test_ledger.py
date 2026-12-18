@@ -177,3 +177,18 @@ def test_record_from_invoice_no_items_fallback(db_conn):
 def test_record_from_invoice_bad_payload(db_conn):
     with pytest.raises(InvalidInput):
         record_from_invoice(db_conn, FakeLLM(), ["garbage"])
+
+
+def test_add_expenses_uses_given_categories_without_llm(db_conn):
+    """路由時已分類：不再呼叫 LLM；不合法或缺少的才補分類。"""
+    from assistant.ledger import add_expenses
+    from tests.conftest import FakeLLM
+
+    llm = FakeLLM()
+    out = add_expenses(db_conn, llm, [("便當", 100, "2026-12-18"), ("捷運", 25, "2026-12-18")], ["餐飲", "交通"])
+    assert [e.category for e in out] == ["餐飲", "交通"] and llm.calls == []
+
+    llm = FakeLLM([{"categories": ["娛樂"]}])
+    out = add_expenses(db_conn, llm, [("咖啡", 65, "2026-12-18"), ("電影", 300, "2026-12-18")], ["餐飲", "亂填"])
+    assert [e.category for e in out] == ["餐飲", "娛樂"]
+    assert "電影" in llm.calls[0]["messages"][0]["content"] and "咖啡" not in llm.calls[0]["messages"][0]["content"]

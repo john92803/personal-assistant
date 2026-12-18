@@ -57,7 +57,7 @@ class Assistant:
                 return persona.format_todo_list(todo.list_todos(conn, f.start, f.end), f.start, f.end)
             if result.intent == "expense_add":
                 entries = [(x.item, x.amount, x.spent_at) for x in f.expenses]
-                added = ledger.add_expenses(conn, llm, entries)
+                added = ledger.add_expenses(conn, llm, entries, [x.category for x in f.expenses])
                 facts = [v for e in added for v in (e.item, str(e.amount))]
                 return persona.polish(llm, text, persona.format_expenses_added(added), facts)
             if result.intent == "expense_query":

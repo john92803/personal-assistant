@@ -52,6 +52,13 @@ class ExpenseEntry(BaseModel):
     item: str
     amount: int
     spent_at: str
+    category: str | None = None  # 路由時順便分類，省一次 LLM 呼叫；不合法就留給 ledger 再分類
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def _category(cls, v: Any) -> str | None:
+        v = _clean(v)
+        return v if v in CATEGORIES else None
 
     _item = field_validator("item", mode="before")(_required)
     _spent = field_validator("spent_at", mode="before")(_required)
@@ -149,8 +156,8 @@ def _system_prompt(today: date) -> str:
 1. qa：詢問講義、課程內容的知識問題。fields: {{"query": 問題字串}}
 2. todo_add：新增待辦。fields: {{"title": 事項, "due_at": 截止時間或 null}}
 3. todo_query：查詢待辦。fields: {{"start": 起日或 null, "end": 迄日或 null}}
-4. expense_add：記一筆或多筆消費。fields: {{"expenses": [{{"item": 品項, "amount": 新台幣正整數, "spent_at": 消費時間}}, ...]}}
-   一句話提到幾筆消費，就在 expenses 陣列放幾筆。
+4. expense_add：記一筆或多筆消費。fields: {{"expenses": [{{"item": 品項, "amount": 新台幣正整數, "spent_at": 消費時間, "category": 類別}}, ...]}}
+   一句話提到幾筆消費，就在 expenses 陣列放幾筆；category 從下面的類別清單挑最合適的一個。
 5. expense_query：查詢消費。fields: {{"start": 起日或 null, "end": 迄日或 null, "category": 類別或 null, "keyword": 關鍵字或 null}}
    category 只能是：{"、".join(CATEGORIES)}；只有使用者明確說出類別（如餐飲、交通）才填，否則用 null。
    使用者提到具體品項（如咖啡、書）時放進 keyword。
@@ -172,9 +179,9 @@ def _system_prompt(today: date) -> str:
 使用者：這週有哪些待辦？
 {{"intent": "todo_query", "fields": {{"start": "2026-12-14", "end": "2026-12-20"}}}}
 使用者：昨天午餐花了 120
-{{"intent": "expense_add", "fields": {{"expenses": [{{"item": "午餐", "amount": 120, "spent_at": "2026-12-17"}}]}}}}
+{{"intent": "expense_add", "fields": {{"expenses": [{{"item": "午餐", "amount": 120, "spent_at": "2026-12-17", "category": "餐飲"}}]}}}}
 使用者：今天早餐蛋餅 60，晚上看電影 300
-{{"intent": "expense_add", "fields": {{"expenses": [{{"item": "蛋餅", "amount": 60, "spent_at": "2026-12-18"}}, {{"item": "看電影", "amount": 300, "spent_at": "2026-12-18"}}]}}}}
+{{"intent": "expense_add", "fields": {{"expenses": [{{"item": "蛋餅", "amount": 60, "spent_at": "2026-12-18", "category": "餐飲"}}, {{"item": "看電影", "amount": 300, "spent_at": "2026-12-18", "category": "娛樂"}}]}}}}
 使用者：今天要做什麼？
 {{"intent": "todo_query", "fields": {{"start": "2026-12-18", "end": "2026-12-18"}}}}
 使用者：這個月餐飲花多少？

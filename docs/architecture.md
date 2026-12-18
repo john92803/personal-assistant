@@ -32,7 +32,7 @@ INTENTS = ("qa", "todo_add", "todo_query", "expense_add", "expense_query", "chat
 class QAFields(BaseModel):           query: str
 class TodoAddFields(BaseModel):      title: str; due_at: str | None = None
 class TodoQueryFields(BaseModel):    start: date | None = None; end: date | None = None
-class ExpenseEntry(BaseModel):       item: str; amount: int (>0); spent_at: str
+class ExpenseEntry(BaseModel):       item: str; amount: int (>0); spent_at: str; category: str | None
 class ExpenseAddFields(BaseModel):   expenses: list[ExpenseEntry]   # ≥1 筆；也接受單筆 {item, amount, spent_at}
 class ExpenseQueryFields(BaseModel): start: date | None = None; end: date | None = None
                                      category: str | None = None; keyword: str | None = None
@@ -91,7 +91,7 @@ class ExpenseSummary:
 
 def classify_items(llm, items: list[str]) -> list[str]
 def add_expense(conn, llm, item: str, amount: int, spent_at: str) -> Expense
-def add_expenses(conn, llm, entries: list[tuple[str, int, str]]) -> list[Expense]   # 一次分類、一次寫入
+def add_expenses(conn, llm, entries: list[tuple[str, int, str]], categories=None) -> list[Expense]  # 只替缺類別的呼叫 LLM
 def record_from_invoice(conn, llm, payloads: list[str]) -> list[Expense]
 def query_expenses(conn, start=None, end=None, category=None, keyword=None, limit: int = 20) -> ExpenseSummary
 ```

@@ -12,15 +12,16 @@ DEFAULT_CATEGORY = "其他"
 TIMEZONE = ZoneInfo("Asia/Taipei")
 COLAB_SECRET_NAME = "Groq"  # Colab 左側 🔑 Secrets 中金鑰的名稱
 
-# 2026-12 實測：路由評估 30/30；llama-3.3-70b-versatile 已下架
-DEFAULT_CHAT_MODEL = "openai/gpt-oss-120b"
+# 依序嘗試，前一個被限流（免費方案每個模型每天 100 次）就換下一個。
+# 2026-12 實測：gpt-oss-120b 路由評估 30/30；llama-3.3-70b-versatile 已下架。
+DEFAULT_CHAT_MODEL = "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b"
 DEFAULT_EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 
 @dataclass(frozen=True)
 class Settings:
     groq_api_key: str
-    chat_model: str
+    chat_model: str  # 一個或多個模型，以逗號分隔
     embedding_model: str
     data_dir: Path
     lectures_dir: Path
