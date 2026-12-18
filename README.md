@@ -63,7 +63,7 @@ pytest
 | `GROQ_API_KEY` | Groq 金鑰（Colab 可用 Secrets） | 必填 |
 | `PA_DATA_DIR` | 資料夾（資料庫、索引） | `data` |
 | `PA_LECTURES_DIR` | 講義資料夾 | `$PA_DATA_DIR/lectures` |
-| `PA_CHAT_MODEL` | Groq 聊天模型 | `llama-3.3-70b-versatile` |
+| `PA_CHAT_MODEL` | Groq 聊天模型 | `openai/gpt-oss-120b` |
 | `PA_EMBEDDING_MODEL` | 嵌入模型 | `paraphrase-multilingual-MiniLM-L12-v2` |
 
 ## 專案結構

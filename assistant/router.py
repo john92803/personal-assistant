@@ -1,7 +1,7 @@
 """意圖路由：用 LLM 判斷使用者訊息屬於哪種意圖，並抽出對應欄位。"""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from pydantic import BaseModel, ValidationError, field_validator
@@ -98,9 +98,38 @@ _FIELD_MODELS: dict[str, type[BaseModel]] = {
 }
 
 
+def _week_line(label: str, monday: date) -> str:
+    days = "、".join(f"{_WEEKDAYS[i]} {(monday + timedelta(days=i)).isoformat()}" for i in range(7))
+    return f"- {label}（{monday.isoformat()} ~ {(monday + timedelta(days=6)).isoformat()}）：{days}"
+
+
+def _month_range(first: date) -> str:
+    nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+    return f"{first.isoformat()} ~ {(nxt - timedelta(days=1)).isoformat()}"
+
+
+def _date_reference(today: date) -> str:
+    """由程式算好常用相對日期，避免模型自己算錯。週一為一週的開始。"""
+    monday = today - timedelta(days=today.weekday())
+    this_month = today.replace(day=1)
+    last_month = (this_month - timedelta(days=1)).replace(day=1)
+    return "\n".join([
+        f"- 昨天 {(today - timedelta(days=1)).isoformat()}、今天 {today.isoformat()}、"
+        f"明天 {(today + timedelta(days=1)).isoformat()}、後天 {(today + timedelta(days=2)).isoformat()}",
+        _week_line("上週", monday - timedelta(days=7)),
+        _week_line("本週", monday),
+        _week_line("下週", monday + timedelta(days=7)),
+        f"- 本月：{_month_range(this_month)}；上個月：{_month_range(last_month)}；"
+        f"今年：{today.year}-01-01 ~ {today.year}-12-31",
+    ])
+
+
 def _system_prompt(today: date) -> str:
     return f"""你是個人助理的「意圖路由器」，只輸出 JSON，格式為 {{"intent": "...", "fields": {{...}}}}。
 今天是 {today.isoformat()} 星期{_WEEKDAYS[today.weekday()]}（台北時間）。
+
+日期對照表（直接查表，不要自己推算）：
+{_date_reference(today)}
 
 意圖與欄位：
 1. qa：詢問講義、課程內容的知識問題。fields: {{"query": 問題字串}}
@@ -108,7 +137,8 @@ def _system_prompt(today: date) -> str:
 3. todo_query：查詢待辦。fields: {{"start": 起日或 null, "end": 迄日或 null}}
 4. expense_add：記一筆消費。fields: {{"item": 品項, "amount": 新台幣正整數, "spent_at": 消費時間}}
 5. expense_query：查詢消費。fields: {{"start": 起日或 null, "end": 迄日或 null, "category": 類別或 null, "keyword": 關鍵字或 null}}
-   category 只能是：{"、".join(CATEGORIES)}；不確定就用 null。
+   category 只能是：{"、".join(CATEGORIES)}；只有使用者明確說出類別（如餐飲、交通）才填，否則用 null。
+   使用者提到具體品項（如咖啡、書）時放進 keyword。
 6. chat：閒聊、問候，或不屬於以上的內容。fields: {{}}
 
 日期規則：
@@ -127,6 +157,8 @@ def _system_prompt(today: date) -> str:
 {{"intent": "todo_query", "fields": {{"start": "2026-12-14", "end": "2026-12-20"}}}}
 使用者：昨天午餐花了 120
 {{"intent": "expense_add", "fields": {{"item": "午餐", "amount": 120, "spent_at": "2026-12-17"}}}}
+使用者：今天要做什麼？
+{{"intent": "todo_query", "fields": {{"start": "2026-12-18", "end": "2026-12-18"}}}}
 使用者：這個月餐飲花多少？
 {{"intent": "expense_query", "fields": {{"start": "2026-12-01", "end": "2026-12-31", "category": "餐飲", "keyword": null}}}}
 使用者：你好

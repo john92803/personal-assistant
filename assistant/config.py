@@ -11,7 +11,8 @@ CATEGORIES: tuple[str, ...] = ("餐飲", "交通", "購物", "娛樂", "居住",
 DEFAULT_CATEGORY = "其他"
 TIMEZONE = ZoneInfo("Asia/Taipei")
 
-DEFAULT_CHAT_MODEL = "llama-3.3-70b-versatile"
+# 2026-12 實測：路由評估 30/30；llama-3.3-70b-versatile 已下架
+DEFAULT_CHAT_MODEL = "openai/gpt-oss-120b"
 DEFAULT_EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 

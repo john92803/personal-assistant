@@ -32,7 +32,11 @@ class GroqLLM:
             kwargs["response_format"] = {"type": "json_object"}
         try:
             resp = self._client.chat.completions.create(**kwargs)
-        except groq.APIError as exc:  # 逾時、連線、4xx/5xx 都在這裡
+        except groq.RateLimitError as exc:
+            raise Unavailable("請求太頻繁（Groq 免費方案限流），請稍候約一分鐘再試") from exc
+        except groq.NotFoundError as exc:
+            raise Unavailable(f"找不到模型 {self._model}，請用 PA_CHAT_MODEL 換成 Groq 目前提供的模型") from exc
+        except groq.APIError as exc:  # 逾時、連線、其他 4xx/5xx
             raise Unavailable(f"Groq 服務暫時無法使用：{type(exc).__name__}") from exc
         content = resp.choices[0].message.content
         if not content:
