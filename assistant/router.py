@@ -1,0 +1,175 @@
+"""意圖路由：用 LLM 判斷使用者訊息屬於哪種意圖，並抽出對應欄位。"""
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+from pydantic import BaseModel, ValidationError, field_validator
+
+from .config import CATEGORIES
+from .llm import LLM
+
+INTENTS = ("qa", "todo_add", "todo_query", "expense_add", "expense_query", "chat")
+_WEEKDAYS = "一二三四五六日"
+_HISTORY_LIMIT = 6
+
+
+def _clean(value: Any) -> Any:
+    """去除字串前後空白；空字串視為 None。"""
+    if isinstance(value, str):
+        return value.strip() or None
+    return value
+
+
+def _required(value: Any) -> Any:
+    """必填字串：去除空白後不可為空。"""
+    value = _clean(value)
+    if value is None:
+        raise ValueError("不可為空")
+    return value
+
+
+class QAFields(BaseModel):
+    query: str
+
+    _v = field_validator("query", mode="before")(_required)
+
+
+class TodoAddFields(BaseModel):
+    title: str
+    due_at: str | None = None
+
+    _title = field_validator("title", mode="before")(_required)
+    _due = field_validator("due_at", mode="before")(_clean)
+
+
+class TodoQueryFields(BaseModel):
+    start: date | None = None
+    end: date | None = None
+
+
+class ExpenseAddFields(BaseModel):
+    item: str
+    amount: int
+    spent_at: str
+
+    _item = field_validator("item", mode="before")(_required)
+    _spent = field_validator("spent_at", mode="before")(_required)
+
+    @field_validator("amount")
+    @classmethod
+    def _positive(cls, v: int) -> int:
+        if v <= 0:
+            raise ValueError("金額必須大於 0")
+        return v
+
+
+class ExpenseQueryFields(BaseModel):
+    start: date | None = None
+    end: date | None = None
+    category: str | None = None
+    keyword: str | None = None
+
+    _kw = field_validator("keyword", mode="before")(_clean)
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def _category(cls, v: Any) -> str | None:
+        v = _clean(v)
+        return v if v in CATEGORIES else None  # 不在類別清單內就當作沒指定
+
+
+class ChatFields(BaseModel):
+    pass
+
+
+class RouteResult(BaseModel):
+    intent: str
+    fields: BaseModel
+
+
+_FIELD_MODELS: dict[str, type[BaseModel]] = {
+    "qa": QAFields,
+    "todo_add": TodoAddFields,
+    "todo_query": TodoQueryFields,
+    "expense_add": ExpenseAddFields,
+    "expense_query": ExpenseQueryFields,
+    "chat": ChatFields,
+}
+
+
+def _system_prompt(today: date) -> str:
+    return f"""你是個人助理的「意圖路由器」，只輸出 JSON，格式為 {{"intent": "...", "fields": {{...}}}}。
+今天是 {today.isoformat()} 星期{_WEEKDAYS[today.weekday()]}（台北時間）。
+
+意圖與欄位：
+1. qa：詢問講義、課程內容的知識問題。fields: {{"query": 問題字串}}
+2. todo_add：新增待辦。fields: {{"title": 事項, "due_at": 截止時間或 null}}
+3. todo_query：查詢待辦。fields: {{"start": 起日或 null, "end": 迄日或 null}}
+4. expense_add：記一筆消費。fields: {{"item": 品項, "amount": 新台幣正整數, "spent_at": 消費時間}}
+5. expense_query：查詢消費。fields: {{"start": 起日或 null, "end": 迄日或 null, "category": 類別或 null, "keyword": 關鍵字或 null}}
+   category 只能是：{"、".join(CATEGORIES)}；不確定就用 null。
+6. chat：閒聊、問候，或不屬於以上的內容。fields: {{}}
+
+日期規則：
+- 把「昨天、明天、下週五、這週、這個月、上個月」依今天換算成實際日期。
+- 日期一律用 YYYY-MM-DD；有提到幾點才用 YYYY-MM-DDTHH:MM。
+- expense_add 的 spent_at 沒提到時間就用今天的日期；todo_add 的 due_at 沒提到可為 null。
+- todo_query / expense_query 的「這週、這個月」等詞，轉成 start 與 end（含兩端）。
+- 週一為一週的開始。
+
+範例（假設今天是 2026-12-18 星期五）：
+使用者：RAG 是什麼？
+{{"intent": "qa", "fields": {{"query": "RAG 是什麼"}}}}
+使用者：下週五下午三點提醒我交報告
+{{"intent": "todo_add", "fields": {{"title": "交報告", "due_at": "2026-12-25T15:00"}}}}
+使用者：這週有哪些待辦？
+{{"intent": "todo_query", "fields": {{"start": "2026-12-14", "end": "2026-12-20"}}}}
+使用者：昨天午餐花了 120
+{{"intent": "expense_add", "fields": {{"item": "午餐", "amount": 120, "spent_at": "2026-12-17"}}}}
+使用者：這個月餐飲花多少？
+{{"intent": "expense_query", "fields": {{"start": "2026-12-01", "end": "2026-12-31", "category": "餐飲", "keyword": null}}}}
+使用者：你好
+{{"intent": "chat", "fields": {{}}}}"""
+
+
+def _recent_history(history: list[dict]) -> list[dict[str, str]]:
+    kept = [
+        {"role": m["role"], "content": m["content"]}
+        for m in history
+        if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)
+    ]
+    return kept[-_HISTORY_LIMIT:]
+
+
+def _validate(data: dict[str, Any]) -> RouteResult:
+    """驗證 LLM 回傳的 dict；失敗丟 ValueError / ValidationError。"""
+    intent = data.get("intent")
+    model = _FIELD_MODELS.get(intent) if isinstance(intent, str) else None
+    if model is None:
+        raise ValueError(f"未知的 intent：{intent!r}，必須是 {', '.join(INTENTS)} 之一")
+    fields = data.get("fields")
+    if fields is None and intent == "chat":
+        fields = {}
+    return RouteResult(intent=intent, fields=model.model_validate(fields))
+
+
+def route(llm: LLM, text: str, history: list[dict], today: date) -> RouteResult:
+    """判斷意圖並抽出欄位；驗證失敗重試一次，仍失敗則視為閒聊。Unavailable 不攔截。"""
+    messages: list[dict[str, str]] = [
+        {"role": "system", "content": _system_prompt(today)},
+        *_recent_history(history),
+        {"role": "user", "content": text},
+    ]
+    data = llm.chat_json(messages, temperature=0)
+    try:
+        return _validate(data)
+    except (ValueError, ValidationError) as exc:
+        messages += [
+            {"role": "assistant", "content": str(data)},
+            {"role": "user", "content": f"你的輸出驗證失敗：{exc}\n請修正後只輸出符合格式的 JSON。"},
+        ]
+    try:
+        return _validate(llm.chat_json(messages, temperature=0))
+    except (ValueError, ValidationError):
+        return RouteResult(intent="chat", fields=ChatFields())

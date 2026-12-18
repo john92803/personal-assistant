@@ -46,8 +46,9 @@ def route(llm, text: str, history: list[dict], today: date) -> RouteResult
 
 - `history` 是 Gradio messages 格式 `[{"role": "user"|"assistant", "content": str}, ...]`，只取最後 6 則。
 - 提示詞要帶入今天的日期與星期，讓「下週五」「昨天」能換算成實際日期。
-- 用 `llm.chat_json`；JSON 或欄位驗證失敗時重試 1 次，仍失敗回傳 `RouteResult(intent="chat", fields=ChatFields())`。
-- `llm` 丟出的 `Unavailable` 不要攔，讓它往上傳。
+- 用 `llm.chat_json`；回傳的 dict 驗證失敗（未知 intent、欄位缺漏或型別錯）時重試 1 次，
+  仍失敗回傳 `RouteResult(intent="chat", fields=ChatFields())`。
+- `llm` 丟出的 `Unavailable`（含 Groq JSON 模式產生失敗）不要攔，讓它往上傳。
 
 ### `todo.py`
 
