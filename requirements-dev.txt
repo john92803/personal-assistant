@@ -1,0 +1,4 @@
+# 本機開發與測試
+-r requirements.txt
+pytest>=8.0
+opencv-python-headless>=4.8

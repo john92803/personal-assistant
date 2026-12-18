@@ -1,0 +1,6 @@
+# Colab 執行所需（OpenCV 由 Colab 預裝，不在此列，避免 cv2 套件衝突）
+groq>=1.0
+gradio>=5.0
+chromadb>=0.5
+sentence-transformers>=3.0
+pydantic>=2.0

@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.env
+# 執行期資料（Colab 上放在 Google Drive）
+data/*.db
+data/chroma/
