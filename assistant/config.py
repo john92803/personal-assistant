@@ -34,23 +34,29 @@ class Settings:
         return self.data_dir / "chroma"
 
 
-def _read_api_key() -> str:
-    key = os.environ.get("GROQ_API_KEY", "")
+def _read_api_key() -> tuple[str, str]:
+    """回傳 (金鑰, 讀不到時的原因)。"""
+    key = os.environ.get("GROQ_API_KEY", "").strip()
     if key:
-        return key
-    try:  # Colab Secrets
+        return key, ""
+    try:
         from google.colab import userdata  # type: ignore
-
-        return userdata.get(COLAB_SECRET_NAME) or ""
-    except Exception:  # 不在 Colab，或尚未設定 Secret
-        return ""
+    except ImportError:
+        return "", "不在 Colab 環境，且沒有設定環境變數 GROQ_API_KEY"
+    try:
+        return (userdata.get(COLAB_SECRET_NAME) or "").strip(), "Secret 的值是空的"
+    except Exception as exc:  # 例如 SecretNotFoundError、NotebookAccessError
+        return "", f"{type(exc).__name__}: {exc}"
 
 
 def load_settings(data_dir: str | Path | None = None, lectures_dir: str | Path | None = None) -> Settings:
     """依序採用：函式參數 > 環境變數 > 預設值。"""
-    key = _read_api_key()
+    key, reason = _read_api_key()
     if not key:
-        raise RuntimeError(f"找不到 Groq 金鑰：請在 Colab Secrets 新增名稱為「{COLAB_SECRET_NAME}」的金鑰並開啟筆記本存取權，或設定環境變數 GROQ_API_KEY。")
+        raise RuntimeError(
+            f"找不到 Groq 金鑰（{reason}）。請在 Colab 左側 🔑 Secrets 新增名稱為「{COLAB_SECRET_NAME}」的金鑰，"
+            "並打開該列的「筆記本存取權」開關；本機執行則設定環境變數 GROQ_API_KEY。"
+        )
     data = Path(data_dir or os.environ.get("PA_DATA_DIR", "data"))
     lectures = Path(lectures_dir or os.environ.get("PA_LECTURES_DIR", data / "lectures"))
     data.mkdir(parents=True, exist_ok=True)
