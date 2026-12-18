@@ -1,0 +1,122 @@
+[
+  {
+    "text": "RAG 是什麼？",
+    "intent": "qa"
+  },
+  {
+    "text": "講義裡提到的 Temperature 要怎麼設定？",
+    "intent": "qa"
+  },
+  {
+    "text": "為什麼 LLM 會產生幻覺",
+    "intent": "qa"
+  },
+  {
+    "text": "Embedding 跟向量資料庫有什麼關係",
+    "intent": "qa"
+  },
+  {
+    "text": "切段的時候為什麼要有重疊",
+    "intent": "qa"
+  },
+  {
+    "text": "下週五下午三點提醒我交報告",
+    "intent": "todo_add"
+  },
+  {
+    "text": "幫我新增待辦：明天買牛奶",
+    "intent": "todo_add"
+  },
+  {
+    "text": "12月30日前要繳電費，記一下",
+    "intent": "todo_add"
+  },
+  {
+    "text": "提醒我後天早上9點開會",
+    "intent": "todo_add"
+  },
+  {
+    "text": "新增待辦 整理房間",
+    "intent": "todo_add"
+  },
+  {
+    "text": "這週有哪些待辦？",
+    "intent": "todo_query"
+  },
+  {
+    "text": "我下週五之前有什麼事要做",
+    "intent": "todo_query"
+  },
+  {
+    "text": "查一下這個月的待辦事項",
+    "intent": "todo_query"
+  },
+  {
+    "text": "今天要做什麼",
+    "intent": "todo_query"
+  },
+  {
+    "text": "列出所有待辦",
+    "intent": "todo_query"
+  },
+  {
+    "text": "昨天午餐花了120",
+    "intent": "expense_add"
+  },
+  {
+    "text": "今天搭捷運 25 元",
+    "intent": "expense_add"
+  },
+  {
+    "text": "上週五買了一本書 350",
+    "intent": "expense_add"
+  },
+  {
+    "text": "早餐 65 塊",
+    "intent": "expense_add"
+  },
+  {
+    "text": "12月10日看電影 300",
+    "intent": "expense_add"
+  },
+  {
+    "text": "這個月餐飲花多少？",
+    "intent": "expense_query"
+  },
+  {
+    "text": "昨天花了多少錢",
+    "intent": "expense_query"
+  },
+  {
+    "text": "查詢上個月的交通支出",
+    "intent": "expense_query"
+  },
+  {
+    "text": "這週有買過咖啡嗎",
+    "intent": "expense_query"
+  },
+  {
+    "text": "幫我看今年買書花了多少",
+    "intent": "expense_query"
+  },
+  {
+    "text": "你好",
+    "intent": "chat"
+  },
+  {
+    "text": "謝謝你的幫忙",
+    "intent": "chat"
+  },
+  {
+    "text": "你是誰？",
+    "intent": "chat"
+  },
+  {
+    "text": "今天天氣好好喔",
+    "intent": "chat"
+  },
+  {
+    "text": "早安，今天心情不錯",
+    "intent": "chat"
+  }
+]
