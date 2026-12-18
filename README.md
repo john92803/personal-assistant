@@ -28,7 +28,7 @@ flowchart LR
 ## Colab 快速開始
 
 1. 開啟 [assistant.ipynb](https://colab.research.google.com/github/john92803/personal-assistant/blob/main/assistant.ipynb)。
-2. 左側 🔑 Secrets 新增 `GROQ_API_KEY`（值為您的 Groq 金鑰），並開啟筆記本存取權。
+2. 左側 🔑 Secrets 新增名稱為 `Groq` 的金鑰（值為您的 Groq API 金鑰），並開啟筆記本存取權。
 3. 依序執行 4 個儲存格：安裝、掛載 Drive 與設定、建立索引、啟動介面。
 
 ## 範例語句
@@ -60,7 +60,7 @@ pytest
 
 | 變數 | 說明 | 預設 |
 |---|---|---|
-| `GROQ_API_KEY` | Groq 金鑰（Colab 可用 Secrets） | 必填 |
+| `GROQ_API_KEY` | Groq 金鑰（本機用；Colab 改用 Secrets 的 `Groq`） | 必填 |
 | `PA_DATA_DIR` | 資料夾（資料庫、索引） | `data` |
 | `PA_LECTURES_DIR` | 講義資料夾 | `$PA_DATA_DIR/lectures` |
 | `PA_CHAT_MODEL` | Groq 聊天模型 | `openai/gpt-oss-120b` |

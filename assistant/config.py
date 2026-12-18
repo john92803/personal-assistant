@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 CATEGORIES: tuple[str, ...] = ("餐飲", "交通", "購物", "娛樂", "居住", "醫療", "教育", "其他")
 DEFAULT_CATEGORY = "其他"
 TIMEZONE = ZoneInfo("Asia/Taipei")
+COLAB_SECRET_NAME = "Groq"  # Colab 左側 🔑 Secrets 中金鑰的名稱
 
 # 2026-12 實測：路由評估 30/30；llama-3.3-70b-versatile 已下架
 DEFAULT_CHAT_MODEL = "openai/gpt-oss-120b"
@@ -40,7 +41,7 @@ def _read_api_key() -> str:
     try:  # Colab Secrets
         from google.colab import userdata  # type: ignore
 
-        return userdata.get("GROQ_API_KEY") or ""
+        return userdata.get(COLAB_SECRET_NAME) or ""
     except Exception:  # 不在 Colab，或尚未設定 Secret
         return ""
 
@@ -49,7 +50,7 @@ def load_settings(data_dir: str | Path | None = None, lectures_dir: str | Path |
     """依序採用：函式參數 > 環境變數 > 預設值。"""
     key = _read_api_key()
     if not key:
-        raise RuntimeError("找不到 GROQ_API_KEY：請設定環境變數，或在 Colab Secrets 新增 GROQ_API_KEY。")
+        raise RuntimeError(f"找不到 Groq 金鑰：請在 Colab Secrets 新增名稱為「{COLAB_SECRET_NAME}」的金鑰並開啟筆記本存取權，或設定環境變數 GROQ_API_KEY。")
     data = Path(data_dir or os.environ.get("PA_DATA_DIR", "data"))
     lectures = Path(lectures_dir or os.environ.get("PA_LECTURES_DIR", data / "lectures"))
     data.mkdir(parents=True, exist_ok=True)
