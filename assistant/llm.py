@@ -53,5 +53,6 @@ class GroqLLM:
         except json.JSONDecodeError as exc:
             raise Unavailable("Groq 回傳的 JSON 無法解析") from exc
         if not isinstance(data, dict):
-            raise Unavailable("Groq 回傳的 JSON 不是物件")
+            # 模型偶爾回傳陣列：包起來交給呼叫端驗證（router 會要求重試），不當成連線失敗
+            return {"_invalid_output": data}
         return data

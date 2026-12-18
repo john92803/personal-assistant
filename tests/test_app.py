@@ -119,3 +119,18 @@ def test_uses_taipei_today(make_assistant, monkeypatch):
     a, llm = make_assistant([{"intent": "chat", "fields": {}}, "您好！"])
     assert a.respond("你好", None, []) == "您好！"
     assert date(2026, 12, 18).isoformat() in llm.calls[0]["messages"][0]["content"]
+
+
+def test_multiple_expenses_in_one_message(make_assistant):
+    a, llm = make_assistant([
+        {"intent": "expense_add", "fields": {"expenses": [
+            {"item": "玉米蛋餅", "amount": 90, "spent_at": "2026-12-18"},
+            {"item": "便當", "amount": 200, "spent_at": "2026-12-18"},
+            {"item": "饅頭", "amount": 500, "spent_at": "2026-12-18"},
+        ]}},
+        {"categories": ["餐飲", "餐飲", "餐飲"]},
+        "已為您記錄：玉米蛋餅 NT$90、便當 NT$200、饅頭 NT$500，合計 NT$790。",
+    ])
+    reply = a.respond("早上蛋餅 90，午餐便當 200，晚餐饅頭 500", None, [])
+    assert all(s in reply for s in ("玉米蛋餅", "便當", "饅頭", "790"))
+    assert [c["kind"] for c in llm.calls] == ["chat_json", "chat_json", "chat"]  # 分類只呼叫一次

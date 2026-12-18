@@ -32,7 +32,8 @@ INTENTS = ("qa", "todo_add", "todo_query", "expense_add", "expense_query", "chat
 class QAFields(BaseModel):           query: str
 class TodoAddFields(BaseModel):      title: str; due_at: str | None = None
 class TodoQueryFields(BaseModel):    start: date | None = None; end: date | None = None
-class ExpenseAddFields(BaseModel):   item: str; amount: int (>0); spent_at: str
+class ExpenseEntry(BaseModel):       item: str; amount: int (>0); spent_at: str
+class ExpenseAddFields(BaseModel):   expenses: list[ExpenseEntry]   # ≥1 筆；也接受單筆 {item, amount, spent_at}
 class ExpenseQueryFields(BaseModel): start: date | None = None; end: date | None = None
                                      category: str | None = None; keyword: str | None = None
 class ChatFields(BaseModel):         pass

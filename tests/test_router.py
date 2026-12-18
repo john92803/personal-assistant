@@ -111,3 +111,30 @@ def test_route_result_fields_is_basemodel():
     res = route(FakeLLM([{"intent": "qa", "fields": {"query": " hi "}}]), "x", [], TODAY)
     assert isinstance(res.fields, BaseModel) and res.fields.query == "hi"
     assert router.INTENTS[0] == "qa"
+
+
+def test_expense_add_accepts_multiple_entries():
+    """一句話多筆消費：fields.expenses 為陣列。"""
+    llm = FakeLLM([{"intent": "expense_add", "fields": {"expenses": [
+        {"item": "玉米蛋餅", "amount": 90, "spent_at": "2026-12-18"},
+        {"item": "便當", "amount": 200, "spent_at": "2026-12-18"},
+    ]}}])
+    res = route(llm, "早餐蛋餅 90，午餐便當 200", [], TODAY)
+    assert [(e.item, e.amount) for e in res.fields.expenses] == [("玉米蛋餅", 90), ("便當", 200)]
+
+
+def test_expense_add_single_shape_still_accepted():
+    llm = FakeLLM([{"intent": "expense_add", "fields": {"item": "午餐", "amount": 120, "spent_at": "2026-12-17"}}])
+    res = route(llm, "x", [], TODAY)
+    assert len(res.fields.expenses) == 1 and res.fields.expenses[0].item == "午餐"
+
+
+def test_array_output_triggers_retry():
+    """模型回傳陣列（被 llm 包成 _invalid_output）時重試，並在修正訊息中說明。"""
+    llm = FakeLLM([
+        {"_invalid_output": [{"intent": "expense_add"}]},
+        {"intent": "expense_add", "fields": {"expenses": [{"item": "饅頭", "amount": 500, "spent_at": "2026-12-18"}]}},
+    ])
+    res = route(llm, "x", [], TODAY)
+    assert res.intent == "expense_add" and len(llm.calls) == 2
+    assert "單一 JSON 物件" in llm.calls[1]["messages"][-1]["content"]

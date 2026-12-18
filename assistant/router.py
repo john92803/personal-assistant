@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
-from pydantic import BaseModel, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from .config import CATEGORIES
 from .llm import LLM
@@ -48,7 +48,7 @@ class TodoQueryFields(BaseModel):
     end: date | None = None
 
 
-class ExpenseAddFields(BaseModel):
+class ExpenseEntry(BaseModel):
     item: str
     amount: int
     spent_at: str
@@ -61,6 +61,20 @@ class ExpenseAddFields(BaseModel):
     def _positive(cls, v: int) -> int:
         if v <= 0:
             raise ValueError("金額必須大於 0")
+        return v
+
+
+class ExpenseAddFields(BaseModel):
+    """一句話可以記多筆消費。"""
+
+    expenses: list[ExpenseEntry] = Field(min_length=1)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _accept_single(cls, v: Any) -> Any:
+        # 相容單筆格式 {"item", "amount", "spent_at"}
+        if isinstance(v, dict) and "expenses" not in v and "item" in v:
+            return {"expenses": [v]}
         return v
 
 
@@ -135,7 +149,8 @@ def _system_prompt(today: date) -> str:
 1. qa：詢問講義、課程內容的知識問題。fields: {{"query": 問題字串}}
 2. todo_add：新增待辦。fields: {{"title": 事項, "due_at": 截止時間或 null}}
 3. todo_query：查詢待辦。fields: {{"start": 起日或 null, "end": 迄日或 null}}
-4. expense_add：記一筆消費。fields: {{"item": 品項, "amount": 新台幣正整數, "spent_at": 消費時間}}
+4. expense_add：記一筆或多筆消費。fields: {{"expenses": [{{"item": 品項, "amount": 新台幣正整數, "spent_at": 消費時間}}, ...]}}
+   一句話提到幾筆消費，就在 expenses 陣列放幾筆。
 5. expense_query：查詢消費。fields: {{"start": 起日或 null, "end": 迄日或 null, "category": 類別或 null, "keyword": 關鍵字或 null}}
    category 只能是：{"、".join(CATEGORIES)}；只有使用者明確說出類別（如餐飲、交通）才填，否則用 null。
    使用者提到具體品項（如咖啡、書）時放進 keyword。
@@ -144,6 +159,7 @@ def _system_prompt(today: date) -> str:
 日期規則：
 - 把「昨天、明天、下週五、這週、這個月、上個月」依今天換算成實際日期。
 - 日期一律用 YYYY-MM-DD；有提到幾點才用 YYYY-MM-DDTHH:MM。
+- 整個輸出必須是「單一」JSON 物件，不可以是陣列；多筆消費一律放在 fields.expenses。
 - expense_add 的 spent_at 沒提到時間就用今天的日期；todo_add 的 due_at 沒提到可為 null。
 - todo_query / expense_query 的「這週、這個月」等詞，轉成 start 與 end（含兩端）。
 - 週一為一週的開始。
@@ -156,7 +172,9 @@ def _system_prompt(today: date) -> str:
 使用者：這週有哪些待辦？
 {{"intent": "todo_query", "fields": {{"start": "2026-12-14", "end": "2026-12-20"}}}}
 使用者：昨天午餐花了 120
-{{"intent": "expense_add", "fields": {{"item": "午餐", "amount": 120, "spent_at": "2026-12-17"}}}}
+{{"intent": "expense_add", "fields": {{"expenses": [{{"item": "午餐", "amount": 120, "spent_at": "2026-12-17"}}]}}}}
+使用者：今天早餐蛋餅 60，晚上看電影 300
+{{"intent": "expense_add", "fields": {{"expenses": [{{"item": "蛋餅", "amount": 60, "spent_at": "2026-12-18"}}, {{"item": "看電影", "amount": 300, "spent_at": "2026-12-18"}}]}}}}
 使用者：今天要做什麼？
 {{"intent": "todo_query", "fields": {{"start": "2026-12-18", "end": "2026-12-18"}}}}
 使用者：這個月餐飲花多少？
@@ -176,6 +194,8 @@ def _recent_history(history: list[dict]) -> list[dict[str, str]]:
 
 def _validate(data: dict[str, Any]) -> RouteResult:
     """驗證 LLM 回傳的 dict；失敗丟 ValueError / ValidationError。"""
+    if "_invalid_output" in data:
+        raise ValueError("輸出必須是單一 JSON 物件（不是陣列）；多筆消費請放在 fields.expenses")
     intent = data.get("intent")
     model = _FIELD_MODELS.get(intent) if isinstance(intent, str) else None
     if model is None:
