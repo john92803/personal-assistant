@@ -155,3 +155,33 @@ def test_decode_real_qr_roundtrip():
     assert left in payloads
     inv = parse_invoice_qr(*split_left_right(payloads))
     assert inv.invoice_no == "AB12345678" and inv.total == 70
+
+
+def test_decode_photo_like_left_and_right():
+    """手機拍照的情況：兩個 QR 並排、模糊、略微旋轉、有雜訊。"""
+    qrcode = pytest.importorskip("qrcode")
+    cv2 = pytest.importorskip("cv2")
+    pytest.importorskip("zxingcpp")
+    left = make_left(items=[("雞腿排肉切片", 1, 89), ("大漢嫩豆腐", 1, 14)], total=103)
+    right = "**" + " " * 100
+
+    def render(text):
+        img = qrcode.make(text, box_size=4, border=4).convert("L")
+        return cv2.resize(np.asarray(img), (260, 260), interpolation=cv2.INTER_AREA)
+
+    # 這組參數下 OpenCV 內建偵測器兩個 QR 都讀不到（與實際發票照片的情況相同）
+    page = np.full((520, 900), 235, dtype=np.uint8)
+    page[130:390, 60:320] = render(left)
+    page[130:390, 480:740] = render(right)
+    rot = cv2.getRotationMatrix2D((450, 260), 4, 1.0)
+    page = cv2.warpAffine(page, rot, (900, 520), borderValue=235)
+    page = cv2.GaussianBlur(page, (0, 0), 2.4)
+    noise = np.random.default_rng(0).normal(0, 12, page.shape)
+    page = np.clip(page + noise, 0, 255).astype(np.uint8)
+    rgb = np.stack([page] * 3, axis=-1)
+
+    payloads = decode_qr_image(rgb)
+    got_left, got_right = split_left_right(payloads)
+    assert got_left == left and got_right is not None
+    inv = parse_invoice_qr(got_left, got_right)
+    assert [i.name for i in inv.items] == ["雞腿排肉切片", "大漢嫩豆腐"] and inv.total == 103

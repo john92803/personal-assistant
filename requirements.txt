@@ -4,3 +4,4 @@ gradio>=5.0
 chromadb>=0.5
 sentence-transformers>=3.0
 pydantic>=2.0
+zxing-cpp>=2.2

@@ -73,7 +73,7 @@ class Invoice: invoice_no: str; date: date; total: int; items: list[InvoiceItem]
 
 def parse_invoice_qr(left: str, right: str | None = None) -> Invoice   # 純函式；格式錯誤丟 InvalidInput
 def split_left_right(payloads: list[str]) -> tuple[str, str | None]      # 右邊的 QR 以 "**" 開頭
-def decode_qr_image(image) -> list[str]                                   # numpy 影像 → QR 字串；函式內才 import cv2
+def decode_qr_image(image) -> list[str]                                   # numpy 影像 → QR 字串；先用 zxing-cpp，退回 OpenCV
 ```
 
 ### `ledger.py`

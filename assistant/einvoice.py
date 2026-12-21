@@ -100,13 +100,39 @@ def split_left_right(payloads: list[str]) -> tuple[str, str | None]:
 
 
 def decode_qr_image(image) -> list[str]:
-    """numpy 影像（RGB）→ QR 字串清單；讀不到丟 InvalidInput。"""
+    """numpy 影像（RGB 或灰階）→ QR 字串清單；讀不到丟 InvalidInput。
+
+    先用 zxing-cpp（手機拍的發票也讀得到），沒安裝或讀不到時才退回 OpenCV。
+    """
     if image is None:
         raise InvalidInput(_NO_QR)
-    import cv2
     import numpy as np
 
-    arr = np.asarray(image, dtype=np.uint8)
+    arr = np.ascontiguousarray(np.asarray(image, dtype=np.uint8))
+    found: list[str] = []
+    for scan in (_scan_zxing, _scan_opencv):
+        for text in scan(arr):
+            if text and text not in found:
+                found.append(text)
+        if any(not t.startswith("**") for t in found):  # 已讀到左側 QR
+            break
+    if not found:
+        raise InvalidInput(_NO_QR)
+    return found
+
+
+def _scan_zxing(arr) -> list[str]:
+    try:
+        import zxingcpp
+    except ImportError:
+        return []
+    results = zxingcpp.read_barcodes(arr, formats=zxingcpp.BarcodeFormat.QRCode)
+    return [r.text for r in results]
+
+
+def _scan_opencv(arr) -> list[str]:
+    import cv2
+
     gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY) if arr.ndim == 3 else arr
     big = cv2.resize(gray, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
     if hasattr(cv2, "wechat_qrcode_WeChatQRCode"):
@@ -116,12 +142,10 @@ def decode_qr_image(image) -> list[str]:
         qr = cv2.QRCodeDetector()
         scan = lambda img: list(qr.detectAndDecodeMulti(img)[1] or [])  # noqa: E731
     found: list[str] = []
-    for candidate in (arr if arr.ndim == 3 else gray, gray, big):
+    for candidate in (arr, gray, big):
         for text in scan(candidate):
             if text and text not in found:
                 found.append(text)
-        if found:
+        if any(not t.startswith("**") for t in found):
             break
-    if not found:
-        raise InvalidInput(_NO_QR)
     return found
